@@ -12,11 +12,18 @@ uniform int of_nose = 1;
 uniform int of_mouth_style = 0;                      // 0 line, 1 lips, 2 smirk, 3 buck teeth
 uniform int of_cheeks = 0;                           // 0 none, 1 blush, 2 freckles, 3 both, 4 eye black
 uniform int of_beard = 0;                            // 0 none, 1 moustache, 2 goatee, 3 stubble, 4 big moustache
+uniform vec4 of_shadow : source_color = vec4(0.0);     // eyeshadow, a = how much
+uniform int of_mark = 0;                             // 1 by the eye, 2 by the lip, 3 gems, 4 little stars, 5 little hearts
+uniform int of_glasses = 0;                          // 1 round, 2 square, 3 cat eye, 4 dark, 5 hearts
+uniform vec3 of_frame : source_color = vec3(0.05);
+uniform int of_paint = 0;                            // 1 whiskers, 2 stripes, 3 lightning, 4 mask, 5 cheek hearts, 6 star eye
+uniform vec3 of_paint_col : source_color = vec3(1.0, 0.1, 0.5);
 uniform ivec2 of_mood = ivec2(0, 0);                 // eyes and mouth, numbered as in led_face.gd
 uniform float of_shut = 0.0;
 uniform vec2 of_look = vec2(0.0);
 uniform float of_clock = 0.0;
 
+vec2 rot2(vec2 p, float a) { return mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a))) * p; }
 float of_in(float d, float aa) { return smoothstep(aa, -aa, d); }
 float of_seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
 float of_oval(vec2 p, vec2 r) { float k = length(p / r); return (k - 1.0) * min(r.x, r.y); }
@@ -39,6 +46,12 @@ void of_draw_eye(inout vec3 c, vec2 q, float s, float aa) {
 	// q: from the middle of the eye, x toward the ear. s: which side
 	int k = of_mood.x;
 	if (k == 12) { k = s > 0.0 ? 1 : 0; }             // a wink
+	if (of_shadow.a > 0.0) {                           // eyeshadow: strongest at the lashes, fading to the brow
+		vec2 e = vec2(of_eye.x, of_eye.y);
+		float d = length((q - vec2(0.12 * e.x, e.y * 0.3)) / vec2(e.x * 1.42, e.y * 1.25 + 0.8));
+		float on = smoothstep(1.0, 0.45, d) * smoothstep(-0.35 * e.y, 0.15 * e.y, q.y);
+		of_put(c, mix(of_shadow.rgb, of_shadow.rgb * 1.5 + 0.12, smoothstep(0.3, 1.0, q.y / (e.y * 1.4))), on * of_shadow.a);
+	}
 	vec3 skin = c;
 	vec3 ink = mix(of_hair * 0.3, vec3(0.012, 0.008, 0.012), 0.55);
 	float a = of_eye2.x + (k == 7 ? 0.05 : 0.0) - (k == 8 ? 0.12 : 0.0);
@@ -198,6 +211,27 @@ vec3 own_face(vec3 skin, vec2 uv) {
 	}
 	if (of_cheeks == 4) { of_put(c, vec3(0.02), of_in(max(abs(f.y - of_place.y + of_eye.y + 1.9 - 0.12 * (f.x - 7.0)) - 0.95, abs(f.x - of_place.x) - 3.0), aa) * 0.9); }
 	if (of_mood.x == 4 && of_cheeks != 1 && of_cheeks != 3) { of_put(c, skin * vec3(1.0, 0.55, 0.55), smoothstep(1.0, 0.0, length((f - vec2(of_place.x + 2.4, of_place.y - 6.4)) / vec2(4.2, 2.6))) * 0.6); }
+	// face paint goes on before the eyes
+	if (of_paint == 1) {
+		for (int i = 0; i < 3; i++) { float y = of_place.y - 5.4 - 1.7 * float(i); of_put(c, of_paint_col, of_in(of_seg(f, vec2(7.6, y + 0.1 * float(1 - i)), vec2(14.2, y + 1.1 * float(1 - i))) - 0.34 * smoothstep(15.0, 9.0, f.x) - 0.06, aa)); }
+	}
+	if (of_paint == 2) {
+		for (int i = 0; i < 2; i++) { vec2 o = f - vec2(9.3 + 1.9 * float(i), of_place.y - 6.3 - 0.5 * float(i)); of_put(c, of_paint_col, of_in(max(abs(o.x + o.y * 0.35) - 0.55, abs(o.y) - 1.9), aa)); }
+	}
+	if (of_paint == 3 && s > 0.0) {
+		vec2 o = p - vec2(of_place.x, of_place.y);
+		float up = max(max(abs(o.x - 0.32 * o.y + 0.9) - 2.0, o.y - 9.0), -o.y - 0.5);
+		float dn = max(max(abs(o.x - 0.32 * o.y - 0.6) - 1.9 * smoothstep(-10.0, -1.0, o.y), o.y - 0.9), -o.y - 9.6);
+		float d = min(up, dn);
+		of_put(c, vec3(1.0), of_in(d - 0.55, aa)); of_put(c, of_paint_col, of_in(d, aa));
+	}
+	if (of_paint == 4) {
+		vec2 o = f - vec2(of_place.x, of_place.y);
+		float d = min(of_oval(rot2(o, -0.12), vec2(of_eye.x + 3.4, of_eye.y + 1.9)), max(abs(p.y - of_place.y + 0.3) - 1.9 - 0.06 * p.x * p.x, f.x - 5.0));
+		of_put(c, of_paint_col * 0.3, of_in(d - 0.35, aa)); of_put(c, of_paint_col, of_in(d, aa));
+	}
+	if (of_paint == 5) { of_put(c, of_paint_col, of_in(of_heart((f - vec2(of_place.x + 2.6, of_place.y - 6.8)) / 4.0) * 4.0, aa)); }
+	if (of_paint == 6 && s > 0.0) { vec2 o = p - vec2(of_place.x, of_place.y); float d = of_star(rot2(o, 0.18), of_eye.y + 5.0) - 0.5; of_put(c, of_paint_col * 0.35, of_in(d - 0.4, aa)); of_put(c, of_paint_col, of_in(d, aa)); }
 	// nose
 	vec2 n = p - vec2(0.0, of_place.y - 5.6);
 	if (of_nose == 1) { of_put(c, skin * vec3(0.72, 0.52, 0.5), of_in(of_seg(n, vec2(-0.5, -0.2), vec2(0.45, -0.45)) - 0.2, aa) * 0.85); }
@@ -228,6 +262,42 @@ vec3 own_face(vec3 skin, vec2 uv) {
 		float y = ang * b.x - of_brow.y * (b.x * b.x) / (w * w) + of_brow.y * 0.4;
 		float t = of_brow.x * mix(1.0, 0.35, smoothstep(-0.4, 1.0, b.x / w));
 		of_put(c, ink, of_in(max(abs(b.y - y) - t, abs(b.x) - w), aa));
+	}
+	float under = of_place.y - of_eye.y - 1.5;
+	if (of_mark == 1 && s > 0.0) { of_put(c, vec3(0.05, 0.02, 0.02), of_in(length(p - vec2(of_place.x + 2.6, under)) - 0.42, aa)); }
+	if (of_mark == 2) { of_put(c, vec3(0.05, 0.02, 0.02), of_in(length(p - vec2(4.3, of_place.z + 1.7)) - 0.42, aa)); }
+	if (of_mark == 3) {
+		for (int i = 0; i < 3; i++) {
+			vec2 o = f - vec2(of_place.x - 1.9 + 1.9 * float(i), under - 0.25 + 0.3 * abs(float(i) - 1.0));
+			float d = (abs(o.x) * 1.25 + abs(o.y)) - (i == 1 ? 0.95 : 0.7);
+			of_put(c, vec3(0.12, 0.3, 0.45), of_in(d - 0.18, aa));
+			of_put(c, mix(vec3(0.45, 0.85, 1.0), vec3(1.0), step(0.0, o.x * o.y)), of_in(d, aa));
+			of_put(c, vec3(1.0), pow(abs(sin(of_clock * 1.7 + float(i) * 2.1 + s)), 20.0) * of_in(min(max(abs(o.x) - 0.1, abs(o.y) - 1.6), max(abs(o.y) - 0.1, abs(o.x) - 1.6)), aa));
+		}
+	}
+	if (of_mark == 4 || of_mark == 5) {
+		const vec2 at[4] = { vec2(5.2, -5.6), vec2(7.3, -6.6), vec2(9.4, -5.4), vec2(11.0, -6.7) };
+		for (int i = 0; i < 4; i++) { vec2 o = f - at[i] - vec2(0.0, of_place.y); float d = of_mark == 4 ? of_star(rot2(o, float(i) * 0.7), 0.95) : of_heart(o / 1.5) * 1.5; of_put(c, of_mark == 4 ? vec3(1.0, 0.62, 0.08) : vec3(0.95, 0.08, 0.3), of_in(d, aa)); }
+	}
+	if (of_glasses > 0) {
+		vec2 o = f - vec2(max(of_place.x, 6.7), of_place.y - 0.2);
+		float up = 0.9;                                // where the arm and bridge join
+		float d;
+		if (of_glasses == 1) { d = length(o) - 5.7; }
+		else if (of_glasses == 3) { vec2 k = vec2(o.x, o.y - 0.3 * max(o.x + 1.0, 0.0)); vec2 q = abs(k) - vec2(5.7, 3.9) + 2.4; d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 2.4; up = 2.2; }
+		else if (of_glasses == 5) { d = of_heart((o - vec2(0.0, 0.2)) / 11.2) * 11.2; up = 2.4; }
+		else { vec2 q = abs(o) - vec2(5.8, 4.3) + 1.7; d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 1.7; }
+		float lens = of_in(d, aa);
+		float dark = of_glasses == 4 ? 0.93 : (of_glasses == 5 ? 0.72 : 0.06);
+		of_put(c, of_glasses == 4 ? mix(vec3(0.01), vec3(0.1, 0.07, 0.16), smoothstep(-4.0, 4.0, o.y)) : (of_glasses == 5 ? of_frame * 0.85 : vec3(0.75, 0.9, 1.0)), lens * dark);
+		float glare = smoothstep(0.9, 0.7, abs(o.x * s + o.y * 0.75 - 1.6)) + smoothstep(0.35, 0.15, abs(o.x * s + o.y * 0.75 - 3.6));
+		of_put(c, vec3(1.0), lens * glare * 0.3);
+		float th = 0.5;
+		float fr = abs(d) - th;
+		fr = min(fr, max(abs(o.y - up + 0.05 * f.x * f.x) - 0.42, max(-d, f.x - 3.0)));
+		fr = min(fr, max(max(abs(o.y - up) - 0.45, -d), -o.x));
+		of_put(c, of_frame * 0.25, of_in(fr - 0.22, aa)); of_put(c, of_frame, of_in(fr, aa));
+		of_put(c, min(of_frame * 1.6 + 0.2, vec3(1.0)), of_in(max(abs(d) - 0.14, 1.0 - o.y), aa) * 0.5);
 	}
 	return c;
 }

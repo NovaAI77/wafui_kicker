@@ -2,13 +2,13 @@
 
 This is a character with plain skin where the face should be. In the locker room, press **FACE** and give them one. The face blinks, looks around and reacts to the game.
 
-`blank.zip` is a ready-made one to start with. Add it with **SETTINGS**, **ADD PACK**. The game needs patch 28 or newer.
+`blank.zip` is a ready-made one to start with. Add it with **SETTINGS**, **ADD PACK**. The game needs patch 29 or newer.
 
 ## Make a face in the game
 
-1. In the locker room, use the arrows to pick the blank character, then press **FACE**.
-2. Choose eyes, brows, nose, mouth, cheeks, beard and colors. **RANDOM** gives you ideas.
-3. Press **TRY MOODS** to see happy, sad, star eyes and the rest.
+1. In the locker room, press **FACE**. If you're on another character, it goes to your blank one.
+2. Use the four tabs: **EYES**, **FACE** (with skin color), **MAKEUP** and **EXTRAS** (glasses and face paint). **RANDOM** gives you ideas.
+3. Press **TRY MOODS** to see happy, sad, star eyes and the rest. Each character keeps four **SAVED FACES**. The one you leave on is the one that plays.
 4. Press **DONE**. The face is saved, and used on the lanes too.
 
 ## Make your own blank character
@@ -52,7 +52,7 @@ Players can still change it. Their own version wins.
 
 | What you see | What to do |
 |---|---|
-| No FACE button | The pack was not made with plain skin chosen. `pack.json` needs `"face": "blank"` |
+| FACE goes to a different character | The pack was not made with plain skin chosen. `pack.json` needs `"face": "blank"` |
 | The face is on the hat, hair or shirt | Add the skin color to `pack.json`, for example `"skin": "#fddfd4"`. Pick it from the model's texture |
 | The face is too high, low or wide | Use **UP / DOWN**, **SIZE** and **APART** |
 | Old eyes or a mouth show through | They are painted on the model. Paint over them with the skin color in the texture |

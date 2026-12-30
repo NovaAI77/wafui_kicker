@@ -75,7 +75,7 @@ func wear(model: Node3D, c: String, key: String, tex_of: Callable) -> bool:
 		var k := key + "/" + str(m.name)
 		if not found.has(k):
 			# worked out once and kept beside the unpacked pack
-			var at := "%s/%s_%s_%s.res" % [g.packs[c], "skin" if want == "blank" else "face", key, str(m.name).validate_filename()] if g.packs.has(c) else ""
+			var at := "%s/%s_%s_%s.res" % [g.packs[c], "skin2" if want == "blank" else "face", key, str(m.name).validate_filename()] if g.packs.has(c) else ""
 			if at != "" and FileAccess.file_exists(at):
 				found[k] = load(at)
 			else:
@@ -87,7 +87,7 @@ func wear(model: Node3D, c: String, key: String, tex_of: Callable) -> bool:
 		var f := MeshInstance3D.new()
 		f.name = "LedFace"
 		f.mesh = found[k]
-		f.material_override = g.own.material_for(m.get_active_material(0)) if want == "blank" else mat
+		f.material_override = g.own.material_for(m.get_active_material(0), found[k].get_meta("paint", Color.BLACK)) if want == "blank" else mat
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		f.extra_cull_margin = 3.0
 		f.layers = m.layers
@@ -149,7 +149,9 @@ func _find(m: MeshInstance3D, model: Node3D, tex: Texture2D, sure: bool, fit: Ar
 			_patches(best, a, v, uv, ix, ok, per, rel, img, whole, m, skin, seed)
 	if best.is_empty() or not (sure or best["good"]):
 		return null
-	return _sheet(best, rel, fit)
+	var made := _sheet(best, rel, fit)
+	made.set_meta("paint", best["paint"])
+	return made
 
 
 func _seeds(img: Image, v: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array, ok: PackedByteArray, rel: Transform3D) -> Array:
@@ -222,6 +224,7 @@ func _patches(best: Dictionary, a: Array, v: PackedVector3Array, uv: PackedVecto
 			one["score"] = size[r] * (10.0 if good else 1.0) * (1.0 + (one["mid"] as Vector3).y / whole.size.y)
 			one["good"] = good
 			one["skin"] = skin
+			one["paint"] = seed
 			if skin and seed.r >= seed.g and seed.g >= seed.b * 0.95 and seed.s > 0.06 and seed.s < 0.75:
 				one["score"] *= 3.0                    # looks like skin, not white hair or a hat
 			if best.is_empty() or one["score"] > best["score"]:

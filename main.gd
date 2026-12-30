@@ -3773,8 +3773,6 @@ func _show_card(idx: int, animate := true) -> void:
 	card_plate.who = _disp(c).to_upper()
 	card_plate.sub = pic_txt.capitalize() if CHARS.size() == 1 else "Player %d of %d" % [char_index + 1, CHARS.size()]
 	card_plate.queue_redraw()
-	if own.button != null:
-		own.button.visible = CHAR_INFO.get(c, {}).get("face", "") == "blank"
 	_dress()
 	locker.show_girl(char_index)
 	_set_frame_pictures(locker_frame, galleries[c])

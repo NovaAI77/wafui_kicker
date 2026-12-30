@@ -13,6 +13,17 @@ uniform float glow_amt = 0.0;
 uniform float glow_swap = 0.0;
 uniform vec3 glow_key : source_color = vec3(0.0);   // or: everything painted in this colour lights up
 
+uniform vec3 skin_from : source_color = vec3(0.0);   // the skin colour on the model, and the one picked in MAKE A FACE
+uniform vec3 skin_to : source_color = vec3(0.0);
+
+vec3 reskin(vec3 c) {
+	float k = max(skin_from.r, max(skin_from.g, skin_from.b));
+	float hi = max(c.r, max(c.g, c.b));
+	if (k <= 0.0) { return c; }
+	float same = smoothstep(0.27, 0.15, distance(c / max(hi, 0.001), skin_from / k)) * smoothstep(0.1, 0.3, hi / k);
+	return mix(c, skin_to * (c / max(skin_from, vec3(0.02))), same);
+}
+
 float trim_of(vec2 at, vec3 paint) {
 	float hi = max(paint.r, max(paint.g, paint.b));
 	float k = max(glow_key.r, max(glow_key.g, glow_key.b));
@@ -41,6 +52,7 @@ void fragment() {
 	}
 	vec3 m = texture(mask_tex, UV).rgb;
 	vec3 base = texture(albedo_tex, UV).rgb;
+	base = reskin(base);
 	float trim = trim_of(UV, base);
 	{ // those parts take on the colour of the mood
 		float on = smoothstep(0.012, 0.045, trim) * glow_swap;
