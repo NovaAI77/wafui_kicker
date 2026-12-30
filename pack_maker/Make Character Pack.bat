@@ -132,6 +132,31 @@ if ((Read-Host '  Give her pins their own colors? n keeps the normal pink and bl
     )
 }
 
+Write-Host ''
+Write-Host '  6. LIGHT-UP FACE, for a character with a smooth, plain black face'
+$led = $null
+$facePics = @()
+if ((Read-Host '  Is the face plain black, for the lights to go on? (y/n)') -eq 'y') {
+    $led = @{
+        colors = @(
+            (Ask-Color 'Face lights       ' '#4fd0ff'),
+            (Ask-Color 'Hearts and cheeks ' '#ff3d8b'),
+            (Ask-Color 'Star eyes         ' '#ffb726')
+        )
+        glow = $null
+    }
+    if ((Read-Host '  Should one color on the clothes or hair glow too? (y/n)') -eq 'y') {
+        $led.glow = Ask-Color 'The color to light up' '#1552d8'
+    }
+    if ((Read-Host '  Do you have your own face pictures, like face_happy.png? (y/n)') -eq 'y') {
+        $faceDir = Pick-Folder '  Folder with the face pictures'
+        if ($faceDir -and (Test-Path -LiteralPath $faceDir)) {
+            $facePics = @(Get-ChildItem -LiteralPath $faceDir -File | Where-Object { $_.Name -match '^(face_[a-z]+|glow_player|glow_locker)\.png$' })
+            Write-Host "    Found $($facePics.Count) face and glow pictures" -ForegroundColor Cyan
+        }
+    }
+}
+
 $outDir = Split-Path -Parent $env:SELF
 $packs = Join-Path $outDir 'packs'
 if (Test-Path -LiteralPath $packs) { $outDir = $packs }
@@ -166,10 +191,16 @@ try {
         $ext = [IO.Path]::GetExtension($props[$i]).ToLower()
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $props[$i], "prop$($i + 1)$ext", $fast)
     }
+    foreach ($p in $facePics) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $p.FullName, $p.Name.ToLower(), $fast) }
     foreach ($p in $pics) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $p.FullName, "gallery/$($p.Name)", $fast) }
     $w = New-Object IO.StreamWriter($zip.CreateEntry('pack.json').Open(), (New-Object Text.UTF8Encoding($false)))
     $info = @{ name = $name; ball = @($c1, $c2, $c3) }
     if ($pins) { $info.pins = $pins }
+    if ($led) {
+        $info.face = 'led'
+        $info.face_colors = $led.colors
+        if ($led.glow) { $info.glow = $led.glow }
+    }
     $w.Write(($info | ConvertTo-Json -Compress))
     $w.Close()
 } finally { $zip.Dispose() }

@@ -192,6 +192,7 @@ func step(delta: float) -> void:
 		return
 	# got them
 	ouch = 0.001
+	g.led.play([["ouch", 0.7], ["dizzy", 3.2]])
 	var push := clampf(v.length() / 8.0, 0.35, 1.3)
 	var low: bool = p.y < 0.75
 	if g.ragdoll_on:

@@ -998,6 +998,7 @@ func _land(pts: int, into: Node3D) -> void:
 	results.append(n)
 	score += n
 	var at := b.global_position
+	g.led.play([["stars", 1.0], ["=%d" % n, 0], ["love", 1.4]] if pts >= 100 else ([["=%d" % n, 0], ["happy", 1.2]] if pts > 0 else [["sad", 1.8]]))
 	if pts > 0:
 		b.freeze = true
 		b.linear_velocity = Vector3.ZERO
@@ -1091,6 +1092,7 @@ func game_over() -> void:
 	g.aim_arrow.visible = false
 	g.ball.freeze = true
 	new_best = score > int(best[key()])
+	g.led.play([["stars" if new_best else "happy", 1.8], ["=%d" % score, 0], ["cat", 2.5]])
 	if new_best:
 		best[key()] = score
 		var cf := ConfigFile.new()

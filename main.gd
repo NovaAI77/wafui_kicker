@@ -321,6 +321,7 @@ var frame10: Array = []
 var prompt: Control             # the row of key hints along the bottom
 var shop                        # unlocks.gd: tokens and what they open
 var cage                        # cage.gd: the wire net over the lane, and the ball coming back at the player
+var led                         # led_face.gd: faces made of lights, for characters with a blank black face
 var skee                        # skee.gd: the skee-ball rig and its rules
 var arcade                      # arcade.gd: the machines and walking over to them
 var coin_chip: Control
@@ -378,6 +379,8 @@ func _ready() -> void:
 		_build_decor()
 		_room_no_shadow()
 	skee.build()
+	led = load("res://led_face.gd").new()
+	led.g = self
 	cage = load("res://cage.gd").new()
 	cage.g = self
 	cage.build()
@@ -2003,6 +2006,7 @@ func _build_bowler() -> void:
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		m.extra_cull_margin = 3.0
+	led.wear(model, CHARS[char_index], CHARS[char_index] + "_player", func(q: MeshInstance3D) -> Texture2D: return (q.material_override as ShaderMaterial).get_shader_parameter("albedo_tex"))
 	if top > 0.01:
 		model_root.scale = Vector3.ONE * (CHAR_HEIGHT / top)
 	skel = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -2271,6 +2275,8 @@ func _add_pack(path: String) -> String:
 				got = got or base.begins_with("player")
 			elif base == "pack.json":
 				dst = base
+			elif (base.begins_with("face_") or base in ["glow_player.png", "glow_locker.png"]) and ext == "png":
+				dst = base.validate_filename()
 			elif inner.to_lower().contains("gallery/") and ext in ["png", "jpg", "jpeg", "webp"]:
 				dst = "gallery/" + base.validate_filename()
 			if dst == "":
@@ -2297,6 +2303,13 @@ func _add_pack(path: String) -> String:
 			if j.get("ball") is Array:
 				for i in mini(3, (j["ball"] as Array).size()):
 					info["ball"][i] = Color.from_string(str(j["ball"][i]), info["ball"][i])
+			info["face"] = str(j.get("face", ""))
+			if j.get("glow") is String:
+				info["glow"] = Color.from_string(j["glow"], Color.BLACK)
+			if j.get("face_fit") is Array:
+				info["face_fit"] = (j["face_fit"] as Array).map(func(q: Variant) -> float: return float(q))
+			if j.get("face_colors") is Array:
+				info["face_colors"] = (j["face_colors"] as Array).slice(0, 3).map(func(q: Variant) -> Color: return Color.from_string(str(q), Color("4fd0ff")))
 			if j.get("pins") is Array and (j["pins"] as Array).size() == 4:
 				var stock := [Color("eeedf2"), Color("f20861"), Color("0a99ba"), Color("e69e12")]
 				info["pins"] = range(4).map(func(q: int) -> Color: return Color.from_string(str(j["pins"][q]), stock[q]))
@@ -3487,6 +3500,7 @@ func _build_card(c: String, kind := "locker") -> Node3D:
 	if ap != null:
 		_note_hips(holder, m)
 	studio.dress(c, "player" if m.has_meta("stand_in") else kind, m, sc)
+	led.wear(m, c, key, studio.skin_of)
 	if m.has_meta("stand_in"):
 		for sk: Skeleton3D in m.find_children("*", "Skeleton3D", true, false):
 			var mis := m.find_children("*", "MeshInstance3D", true, false)
@@ -5000,6 +5014,7 @@ func _cheer() -> void:
 
 
 func _show_perfect() -> void:
+	led.play([["wink", 0.9]])
 	shop.earn(1)
 	# small and up high, so it never covers the ball
 	if perfect_tag == null:
@@ -5629,13 +5644,18 @@ func _score_roll() -> void:
 	_update_scorecard()
 	if banner.text == "Strike!":
 		shop.earn(3)
+		led.play([["stars", 1.5], ["=STRIKE!", 0], ["love", 1.6]])
 	elif banner.text == "Spare!":
 		shop.earn(2)
+		led.play([["happy", 1.2], ["=SPARE!", 0], ["wink", 1.4]])
+	elif banner.text == "Miss":
+		led.play([["ouch", 0.9], ["sad", 4.0]])
 	if over:
 		state = State.GAME_OVER
 		var totals := _frame_totals()
 		var final_score: int = totals[-1] if totals.size() > 0 else 0
 		_show_banner("Score %d" % final_score)
+		led.play([["stars" if final_score >= 150 else "happy", 1.8], ["=%d" % final_score, 0], ["cat", 2.5]])
 		shop.earn(final_score / 20)
 		_hints()
 		ball.freeze = true
@@ -5676,6 +5696,7 @@ func _after_celebrate() -> void:
 
 func _process(delta: float) -> void:
 	cage.frame(delta)
+	led.frame(delta / maxf(Engine.time_scale, 0.01))
 	if skee.on:
 		skee.frame(delta / maxf(Engine.time_scale, 0.01))
 	if slow_until > 0 and Time.get_ticks_msec() > slow_until:

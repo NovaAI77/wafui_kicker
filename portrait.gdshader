@@ -7,6 +7,18 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D metal_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gloss_tex : hint_default_black, filter_linear_mipmap, repeat_disable;   // optional: where it is wet (eyes)
+uniform sampler2D glow_tex : hint_default_black, filter_linear_mipmap, repeat_disable;   // optional: trim that lights up (see led_face.gd)
+uniform vec3 glow_col : source_color = vec3(0.1, 0.5, 1.0);
+uniform float glow_amt = 0.0;
+uniform float glow_swap = 0.0;
+uniform vec3 glow_key : source_color = vec3(0.0);   // or: everything painted in this colour lights up
+
+float trim_of(vec2 at, vec3 paint) {
+	float hi = max(paint.r, max(paint.g, paint.b));
+	float k = max(glow_key.r, max(glow_key.g, glow_key.b));
+	float same = k > 0.0 ? smoothstep(0.42, 0.2, distance(paint / max(hi, 0.001), glow_key / k)) * smoothstep(0.015, 0.06, hi) : 0.0;
+	return max(texture(glow_tex, at).r, same * 0.4);
+}
 uniform vec4 rough_ch = vec4(1.0, 0.0, 0.0, 0.0);
 uniform vec4 metal_ch = vec4(1.0, 0.0, 0.0, 0.0);
 uniform vec4 tint : source_color = vec4(1.0);
@@ -84,4 +96,10 @@ void fragment() {
 	float dent = clamp((lum(textureLod(albedo_tex, UV, 3.0).rgb) - lum(base)) * 1.6, 0.0, 0.5);
 	AO = 1.0 - dent * (1.0 - gloss);
 	AO_LIGHT_AFFECT = 0.35;
+	float trim = trim_of(UV, base);
+	{ // those parts take on the colour of the mood
+		float on = smoothstep(0.012, 0.045, trim) * glow_swap;
+		ALBEDO = mix(ALBEDO, glow_col * max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b)), on);
+	}
+	EMISSION += glow_col * trim * glow_amt;
 }

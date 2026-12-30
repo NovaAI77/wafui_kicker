@@ -7,6 +7,18 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D mask_tex : hint_default_black, filter_linear_mipmap, repeat_disable;   // red = face, green = hair, blue = skin
 uniform float fill = 0.6;                 // self-lit floor so she never goes muddy
 uniform float vivid = 1.0;
+uniform sampler2D glow_tex : hint_default_black, filter_linear_mipmap, repeat_disable;   // optional: trim that lights up (see led_face.gd)
+uniform vec3 glow_col : source_color = vec3(0.1, 0.5, 1.0);
+uniform float glow_amt = 0.0;
+uniform float glow_swap = 0.0;
+uniform vec3 glow_key : source_color = vec3(0.0);   // or: everything painted in this colour lights up
+
+float trim_of(vec2 at, vec3 paint) {
+	float hi = max(paint.r, max(paint.g, paint.b));
+	float k = max(glow_key.r, max(glow_key.g, glow_key.b));
+	float same = k > 0.0 ? smoothstep(0.42, 0.2, distance(paint / max(hi, 0.001), glow_key / k)) * smoothstep(0.015, 0.06, hi) : 0.0;
+	return max(texture(glow_tex, at).r, same * 0.4);
+}
 uniform vec3 rim_color : source_color = vec3(0.86, 0.9, 1.0);
 uniform float rim_power = 3.2;
 uniform float rim_strength = 0.4;
@@ -29,6 +41,11 @@ void fragment() {
 	}
 	vec3 m = texture(mask_tex, UV).rgb;
 	vec3 base = texture(albedo_tex, UV).rgb;
+	float trim = trim_of(UV, base);
+	{ // those parts take on the colour of the mood
+		float on = smoothstep(0.012, 0.045, trim) * glow_swap;
+		base = mix(base, glow_col * max(base.r, max(base.g, base.b)), on);
+	}
 	base = max(mix(vec3(dot(base, vec3(0.299, 0.587, 0.114))), base, vivid + 0.2 * m.b + 0.08 * m.g), vec3(0.0)) * (1.0 + 0.16 * m.g + 0.14 * m.b);
 	ALBEDO = base;
 	ROUGHNESS = 0.75;
@@ -44,7 +61,7 @@ void fragment() {
 	float ring = NORMAL.y + 0.05 * sin(NORMAL.x * 21.0) + 0.03 * sin(NORMAL.x * 47.0 + 1.0);
 	ring = smoothstep(0.52, 0.57, ring) * (1.0 - smoothstep(0.66, 0.71, ring)) * smoothstep(0.35, 0.6, NORMAL.z);
 	lit += vec3(0.2, 0.18, 0.12) * ring * m.g;
-	EMISSION = lit * fill + rim_color * rim * (0.2 + base * 0.6);
+	EMISSION = lit * fill + rim_color * rim * (0.2 + base * 0.6) + glow_col * trim * glow_amt;
 }
 
 void light() {

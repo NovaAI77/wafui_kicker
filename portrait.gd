@@ -111,6 +111,13 @@ func dress(c: String, kind: String, model: Node3D, tall: float) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
+func skin_of(m: MeshInstance3D) -> Texture2D:
+	var a := m.get_active_material(0)
+	if a is ShaderMaterial:
+		return (a as ShaderMaterial).get_shader_parameter("albedo_tex")
+	return (a as BaseMaterial3D).albedo_texture if a is BaseMaterial3D else null
+
+
 func _look(old: Material, own: String, tall: float, fine := false) -> Material:
 	var b := old as BaseMaterial3D
 	# see-through parts (glasses, hair cut-outs), cel-shaded and vertex-painted models keep the look they came with
