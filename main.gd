@@ -322,6 +322,7 @@ var prompt: Control             # the row of key hints along the bottom
 var shop                        # unlocks.gd: tokens and what they open
 var cage                        # cage.gd: the wire net over the lane, and the ball coming back at the player
 var led                         # led_face.gd: faces made of lights, for characters with a blank black face
+var own                         # own_face.gd: faces the player makes, for characters with plain skin
 var skee                        # skee.gd: the skee-ball rig and its rules
 var arcade                      # arcade.gd: the machines and walking over to them
 var coin_chip: Control
@@ -381,6 +382,8 @@ func _ready() -> void:
 	skee.build()
 	led = load("res://led_face.gd").new()
 	led.g = self
+	own = load("res://own_face.gd").new()
+	own.g = self
 	cage = load("res://cage.gd").new()
 	cage.g = self
 	cage.build()
@@ -2304,6 +2307,10 @@ func _add_pack(path: String) -> String:
 				for i in mini(3, (j["ball"] as Array).size()):
 					info["ball"][i] = Color.from_string(str(j["ball"][i]), info["ball"][i])
 			info["face"] = str(j.get("face", ""))
+			if j.get("look") is Dictionary:
+				info["look"] = j["look"]
+			if j.get("skin") is String:
+				info["skin"] = Color.from_string(j["skin"], Color.BLACK)
 			if j.get("glow") is String:
 				info["glow"] = Color.from_string(j["glow"], Color.BLACK)
 			if j.get("face_fit") is Array:
@@ -3118,6 +3125,7 @@ func _build_hud() -> void:
 	_build_gallery_ui(root)
 	skee.build_ui(root)
 	shop.build(root)
+	own.build(root)
 	_build_settings_ui(root)
 	_build_controls_ui(root)
 	fade = ColorRect.new()
@@ -3347,6 +3355,8 @@ func _pose_kinds(c: String) -> Array:
 
 
 func _find_model(c: String, kind: String) -> String:
+	if kind.begins_with("locker") and CHAR_INFO.get(c, {}).get("face", "") == "blank":
+		return ""                        # made faces go on the player model, so that one is used everywhere
 	# a file in the models folder wins over the one in her pack
 	if _models_dir() != "":
 		for ext in ["glb", "fbx", "gltf"]:
@@ -3721,6 +3731,12 @@ func _update_card(delta: float) -> void:
 		return
 	_keep_in_place(holder)
 	studio.breathe()
+	if own.open:
+		# held still and looking at you while the face is made
+		holder.rotation.y = lerp_angle(holder.rotation.y, -0.3, 1.0 - exp(-delta * 8.0))
+		card_rest = 0.0
+		card_spin = 0.0
+		return
 	card_rest += delta
 	if not (card_drag or pose_busy or settings_open or gallery_open or controls_open) and card_rest > 4.0:
 		pose_wait -= delta
@@ -3757,6 +3773,8 @@ func _show_card(idx: int, animate := true) -> void:
 	card_plate.who = _disp(c).to_upper()
 	card_plate.sub = pic_txt.capitalize() if CHARS.size() == 1 else "Player %d of %d" % [char_index + 1, CHARS.size()]
 	card_plate.queue_redraw()
+	if own.button != null:
+		own.button.visible = CHAR_INFO.get(c, {}).get("face", "") == "blank"
 	_dress()
 	locker.show_girl(char_index)
 	_set_frame_pictures(locker_frame, galleries[c])
@@ -4559,8 +4577,8 @@ func _btn(text: String, size: int, col: Color) -> Button:
 
 func _menu_focus() -> void:
 	# with a controller, menus can be walked with the D-pad or stick; with a mouse, nothing needs a highlight
-	var top: Control = controls_ui if controls_open else (settings_ui if settings_open else (shop if shop.open else null))
-	for ui in [controls_ui, settings_ui, shop]:
+	var top: Control = controls_ui if controls_open else (settings_ui if settings_open else (shop if shop.open else (own if own.open else null)))
+	for ui in [controls_ui, settings_ui, shop, own]:
 		if ui == null:
 			continue
 		for t in ["Button", "HSlider"]:
@@ -5168,6 +5186,9 @@ func _input(event: InputEvent) -> void:
 			_close_settings()
 			get_viewport().set_input_as_handled()
 		return
+	if own.open:
+		own.input(event)
+		return
 	if shop.open:
 		shop.input(event)
 		return
@@ -5405,7 +5426,7 @@ func _hints() -> void:
 			t = gap.join(bits)
 	prompt.room = kick_panel.SIZE.x - 20.0 if kick_panel.visible else 0.0
 	prompt.text = t
-	prompt.visible = t != "" and not (settings_open or gallery_open or controls_open or shop.open or skee.pick.open)
+	prompt.visible = t != "" and not (settings_open or gallery_open or controls_open or shop.open or own.open or skee.pick.open)
 
 
 func _dead_centre() -> bool:
@@ -5794,6 +5815,13 @@ func _process(delta: float) -> void:
 		target_pos = CAM_CARD
 		look = CAM_CARD + Vector3(0, 0, -5.0)
 		speed = 30.0
+		if own.open:
+			var fc: Vector3 = led.middle()
+			target_pos = fc + Vector3(-0.21, 0.01, 0.62)
+			look = target_pos + Vector3(0, 0, -5.0)
+			speed = 7.0
+		elif cam.global_position.distance_to(CAM_CARD) > 0.01 and cam.global_position.distance_to(CAM_CARD) < 3.0:
+			speed = 7.0
 	elif state == State.ARCADE:
 		var ac: Array = arcade.camera()
 		target_pos = ac[0]

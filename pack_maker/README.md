@@ -28,7 +28,7 @@ A pack is one `.zip` file that adds one new character to the game. You don't nee
 8. Pick the gallery folder, or press **Cancel** to skip it.
 9. Pick the ball colors. **Cancel** keeps the color shown.
 10. Choose whether the character gets their own pin colors. `n` keeps the normal pink and blue pins.
-11. For a character with a plain black face, answer `y` to give them a light-up face. See [LED FACES.md](LED%20FACES.md).
+11. Choose the kind of face. `1` is normal. `2` is plain skin, so the player makes a face in the game: see [BLANK FACES.md](BLANK%20FACES.md). `3` is a light-up face: see [LED FACES.md](LED%20FACES.md).
 
 You get a file named after the character, for example `rei.zip`.
 

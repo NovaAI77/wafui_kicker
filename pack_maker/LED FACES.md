@@ -32,7 +32,7 @@ Run `Make Character Pack.bat`. Everything up to step 5 is the same as any charac
 
 | It asks | What to answer |
 |---|---|
-| Is the face plain black, for the lights to go on? | `y` |
+| Which face? | `3`, plain black |
 | Face lights / Hearts and cheeks / Star eyes | Pick the light colors. **Cancel** keeps the one shown |
 | Should one color on the clothes or hair glow too? | `y`, then pick that color as it looks on the model. It glows, and changes with the mood |
 | Do you have your own face pictures? | `n`, unless you made some (see below) |

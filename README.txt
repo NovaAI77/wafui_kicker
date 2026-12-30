@@ -18,3 +18,4 @@ To add your own character, see pack_maker/README.md.
 skee.gd        the skee-ball rig and its rules        cage.gd   the net over the lane
 ball_physics.gd  every number about the ball        portrait.gd  locker-room light and materials
 led_face.gd    light-up faces for character packs (see pack_maker/LED FACES.md)
+own_face.gd    the MAKE A FACE screen, for characters with plain skin (see pack_maker/BLANK FACES.md)

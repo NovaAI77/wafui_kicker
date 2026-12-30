@@ -3,6 +3,7 @@ extends RefCounted
 # lights is laid over it, and it reacts to the game. How the lights are drawn is in led_face.gdshader.
 #
 # In a character pack:  pack.json  "face": "led" (always), "none" (never) or left out (looks for a black face)
+#                       pack.json  "face": "blank"   plain skin, for a face the player makes (see own_face.gd). "skin": "#ffe0cc" helps find it
 #                       pack.json  "face_colors": ["#4fd0ff", "#ff3d8b", "#ffb726"]   lights, hearts and cheeks, stars
 #                       pack.json  "face_fit": [right, up, size, tilt]   only for the locker room model, if the face sits wrong there
 #                       pack.json  "glow": "#1552d8"   everything painted in this colour lights up, in the colour of the mood
@@ -74,11 +75,11 @@ func wear(model: Node3D, c: String, key: String, tex_of: Callable) -> bool:
 		var k := key + "/" + str(m.name)
 		if not found.has(k):
 			# worked out once and kept beside the unpacked pack
-			var at := "%s/face_%s_%s.res" % [g.packs[c], key, str(m.name).validate_filename()] if g.packs.has(c) else ""
+			var at := "%s/%s_%s_%s.res" % [g.packs[c], "skin" if want == "blank" else "face", key, str(m.name).validate_filename()] if g.packs.has(c) else ""
 			if at != "" and FileAccess.file_exists(at):
 				found[k] = load(at)
 			else:
-				found[k] = _find(m, model, tex_of.call(m), want == "led", fit)
+				found[k] = _find(m, model, tex_of.call(m), want != "", fit, want == "blank", info.get("skin", Color.BLACK))
 				if at != "" and found[k] != null:
 					ResourceSaver.save(found[k], at, ResourceSaver.FLAG_COMPRESS)
 		if found[k] == null:
@@ -86,7 +87,7 @@ func wear(model: Node3D, c: String, key: String, tex_of: Callable) -> bool:
 		var f := MeshInstance3D.new()
 		f.name = "LedFace"
 		f.mesh = found[k]
-		f.material_override = mat
+		f.material_override = g.own.material_for(m.get_active_material(0)) if want == "blank" else mat
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		f.extra_cull_margin = 3.0
 		f.layers = m.layers
@@ -100,8 +101,8 @@ func wear(model: Node3D, c: String, key: String, tex_of: Callable) -> bool:
 	return on
 
 
-func _find(m: MeshInstance3D, model: Node3D, tex: Texture2D, sure: bool, fit: Array) -> ArrayMesh:
-	# the biggest patch of plain black on the front of the head
+func _find(m: MeshInstance3D, model: Node3D, tex: Texture2D, sure: bool, fit: Array, skin: bool, paint: Color) -> ArrayMesh:
+	# the biggest patch of plain black (or plain skin) on the front of the head
 	if tex == null:
 		return null
 	var img := tex.get_image()
@@ -143,6 +144,34 @@ func _find(m: MeshInstance3D, model: Node3D, tex: Texture2D, sure: bool, fit: Ar
 			else:
 				# no bones: the top of the figure, or the top half of a bust
 				ok[i] = 1 if (rel * v[i]).y > whole.position.y + whole.size.y * (0.72 if whole.size.y > whole.size.x * 2.0 else 0.5) else 0
+		var seeds: Array = [paint] if paint != Color.BLACK else (_seeds(img, v, uv, ix, ok, rel) if skin else [Color.BLACK])
+		for seed: Color in seeds:
+			_patches(best, a, v, uv, ix, ok, per, rel, img, whole, m, skin, seed)
+	if best.is_empty() or not (sure or best["good"]):
+		return null
+	return _sheet(best, rel, fit)
+
+
+func _seeds(img: Image, v: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array, ok: PackedByteArray, rel: Transform3D) -> Array:
+	# the colours that cover the most of the front of the head
+	var area := {}
+	var sum := {}
+	for t in range(0, ix.size(), 3):
+		if ok[ix[t]] + ok[ix[t + 1]] + ok[ix[t + 2]] < 3:
+			continue
+		var n := rel.basis * (v[ix[t + 2]] - v[ix[t]]).cross(v[ix[t + 1]] - v[ix[t]])
+		if n.normalized().z < 0.12:
+			continue
+		var c := _at(img, (uv[ix[t]] + uv[ix[t + 1]] + uv[ix[t + 2]]) / 3.0)
+		var k := Vector3i(int(c.r * 7.99), int(c.g * 7.99), int(c.b * 7.99))
+		area[k] = float(area.get(k, 0.0)) + n.z
+		sum[k] = sum.get(k, Vector3.ZERO) + Vector3(c.r, c.g, c.b) * n.z
+	var keys := area.keys()
+	keys.sort_custom(func(p: Vector3i, q: Vector3i) -> bool: return area[p] > area[q])
+	return keys.slice(0, 6).map(func(k: Vector3i) -> Color: return Color(sum[k].x / area[k], sum[k].y / area[k], sum[k].z / area[k]))
+
+
+func _patches(best: Dictionary, a: Array, v: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array, ok: PackedByteArray, per: int, rel: Transform3D, img: Image, whole: AABB, m: MeshInstance3D, skin: bool, seed: Color) -> void:
 		var tris := PackedInt32Array()
 		var ids := {}
 		var up := PackedInt32Array()                 # joined-up patches (each points at the one it belongs to)
@@ -152,7 +181,11 @@ func _find(m: MeshInstance3D, model: Node3D, tex: Texture2D, sure: bool, fit: Ar
 			if ok[ix[t]] + ok[ix[t + 1]] + ok[ix[t + 2]] < 3:
 				continue
 			var mid := (uv[ix[t]] + uv[ix[t + 1]] + uv[ix[t + 2]]) / 3.0
-			if not _black(img, mid):
+			if skin:
+				var c := _at(img, mid)
+				if Vector3(c.r - seed.r, c.g - seed.g, c.b - seed.b).length() > 0.17:
+					continue
+			elif not _black(img, mid):
 				continue
 			var n := rel.basis * (v[ix[t + 2]] - v[ix[t]]).cross(v[ix[t + 1]] - v[ix[t]])
 			if n.normalized().z < 0.12:
@@ -188,11 +221,12 @@ func _find(m: MeshInstance3D, model: Node3D, tex: Texture2D, sure: bool, fit: Ar
 			var good: bool = wide > 0.5 and wide < 1.7 and one["full"] > 0.6
 			one["score"] = size[r] * (10.0 if good else 1.0) * (1.0 + (one["mid"] as Vector3).y / whole.size.y)
 			one["good"] = good
+			one["skin"] = skin
+			if skin and seed.r >= seed.g and seed.g >= seed.b * 0.95 and seed.s > 0.06 and seed.s < 0.75:
+				one["score"] *= 3.0                    # looks like skin, not white hair or a hat
 			if best.is_empty() or one["score"] > best["score"]:
-				best = one
-	if best.is_empty() or not (sure or best["good"]):
-		return null
-	return _sheet(best, rel, fit)
+				best.clear()
+				best.merge(one)
 
 
 func _measure(b: Dictionary, rel: Transform3D) -> void:
@@ -228,8 +262,12 @@ func _top(up: PackedInt32Array, i: int) -> int:
 	return i
 
 
+func _at(img: Image, uv: Vector2) -> Color:
+	return img.get_pixel(clampi(int(fposmod(uv.x, 1.0) * img.get_width()), 0, img.get_width() - 1), clampi(int(fposmod(uv.y, 1.0) * img.get_height()), 0, img.get_height() - 1))
+
+
 func _black(img: Image, uv: Vector2) -> bool:
-	var c := img.get_pixel(clampi(int(fposmod(uv.x, 1.0) * img.get_width()), 0, img.get_width() - 1), clampi(int(fposmod(uv.y, 1.0) * img.get_height()), 0, img.get_height() - 1))
+	var c := _at(img, uv)
 	return maxf(c.r, maxf(c.g, c.b)) < 0.16
 
 
@@ -252,6 +290,12 @@ func _sheet(b: Dictionary, rel: Transform3D, fit: Array) -> ArrayMesh:
 	var nv := PackedVector3Array()
 	var nn := PackedVector3Array()
 	var nu := PackedVector2Array()
+	var n2 := PackedVector2Array()
+	var uv: PackedVector2Array = b["a"][Mesh.ARRAY_TEX_UV]
+	var sn: PackedVector3Array = b["a"][Mesh.ARRAY_NORMAL]
+	var skin: bool = b.get("skin", false)
+	var sum := {}
+	var at: Array = []
 	var nb := PackedInt32Array()
 	var nw := PackedFloat32Array()
 	var ni := PackedInt32Array()
@@ -259,28 +303,34 @@ func _sheet(b: Dictionary, rel: Transform3D, fit: Array) -> ArrayMesh:
 		var n := (v[ix[t + 2]] - v[ix[t]]).cross(v[ix[t + 1]] - v[ix[t]])
 		for e in 3:
 			var i := ix[t + e]
-			var k := Vector3i(((rel * v[i] - lo) * q).round())
+			var spot := Vector3i(((rel * v[i] - lo) * q).round())
+			sum[spot] = sum.get(spot, Vector3.ZERO) + n
+			var k := [spot, Vector2i((uv[i] * 8192.0).round())]
 			if not ids.has(k):
+				at.append(spot)
+				n2.append(uv[i])
 				ids[k] = nv.size()
 				nv.append(v[i])
-				nn.append(Vector3.ZERO)
+				nn.append(sn[i])
 				var p := back * (rel * v[i])
 				# wrapped round the head, so the lights at the sides aren't stretched
 				nu.append(Vector2(asin(clampf((p.x - mid.x) / bend, -0.98, 0.98)) * bend, p.y - mid.y) / cell)
 				for w in per:
 					nb.append(b["a"][Mesh.ARRAY_BONES][i * per + w])
 					nw.append(b["a"][Mesh.ARRAY_WEIGHTS][i * per + w])
-			nn[ids[k]] += n
 			ni.append(ids[k])
 	var lift: float = b["high"] * 0.006 / maxf(rel.basis.get_scale().y, 0.000001)
 	for i in nv.size():
-		nn[i] = nn[i].normalized()
-		nv[i] += nn[i] * lift
+		var o: Vector3 = (sum[at[i]] as Vector3).normalized()
+		if not skin:
+			nn[i] = o                            # smooth glass; skin keeps the light it had
+		nv[i] += o * lift * (0.4 if skin else 1.0)
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = nv
 	out[Mesh.ARRAY_NORMAL] = nn
 	out[Mesh.ARRAY_TEX_UV] = nu
+	out[Mesh.ARRAY_TEX_UV2] = n2
 	out[Mesh.ARRAY_INDEX] = ni
 	if per > 0:
 		out[Mesh.ARRAY_BONES] = nb
@@ -402,6 +452,20 @@ func _glow(d: float) -> void:
 		x.set_shader_parameter("glow_amt", bright)
 
 
+func middle() -> Vector3:
+	# where the face on show is, for the camera
+	for f: MeshInstance3D in faces:
+		if is_instance_valid(f) and f.is_visible_in_tree():
+			var sk := f.get_node_or_null(f.skeleton) as Skeleton3D
+			if sk != null:
+				for i in sk.get_bone_count():
+					if sk.get_bone_name(i).ends_with("Head"):
+						var rest := sk.get_bone_global_rest(i).affine_inverse()
+						return sk.global_transform * (sk.get_bone_global_pose(i) * (rest * (sk.global_transform.affine_inverse() * f.global_transform * f.mesh.get_aabb().get_center())))
+			return f.global_transform * f.mesh.get_aabb().get_center()
+	return g.CARD_POS + Vector3(0, 0.8, 0)
+
+
 func frame(d: float) -> void:
 	faces = faces.filter(func(f: Variant) -> bool: return is_instance_valid(f) and not f.is_queued_for_deletion())
 	if not faces.any(func(f: MeshInstance3D) -> bool: return f.is_visible_in_tree()):
@@ -414,6 +478,7 @@ func frame(d: float) -> void:
 		for i in 3:
 			mat.set_shader_parameter(["main_col", "love_col", "gold_col"][i], cols[i] if i < cols.size() else std[i])
 		mood = ""
+		g.own.pick(c)
 		glows = glows.filter(func(x: ShaderMaterial) -> bool: return x.get_reference_count() > 1)
 		queue.clear()
 		hold = 0.0
@@ -450,6 +515,9 @@ func frame(d: float) -> void:
 		next_look = randf_range(0.8, 2.6)
 		look_to = Vector2(randf_range(-1.3, 1.3), randf_range(-0.5, 0.7)) if randf() < 0.6 else Vector2.ZERO
 	look = look.lerp(look_to, 1.0 - exp(-d * 11.0))
+	if g.CHAR_INFO.get(who, {}).get("face", "") == "blank":
+		var now: Array = MOODS.get(felt, MOODS["calm"])
+		g.own.move(12 if felt == "wink" else now[0], now[2], shut, look, clock, d)
 	_glow(d)
 	mat.set_shader_parameter("turn", turn)
 	mat.set_shader_parameter("clock", clock)

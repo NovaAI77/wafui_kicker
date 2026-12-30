@@ -133,10 +133,14 @@ if ((Read-Host '  Give her pins their own colors? n keeps the normal pink and bl
 }
 
 Write-Host ''
-Write-Host '  6. LIGHT-UP FACE, for a character with a smooth, plain black face'
+Write-Host '  6. FACE'
+Write-Host '    1 = normal, the face is on the model'
+Write-Host '    2 = plain skin, the player makes a face in the game'
+Write-Host '    3 = plain black, for a light-up LED face'
+$kind = Clean (Read-Host '  Which one? (1/2/3, Enter for 1)')
 $led = $null
 $facePics = @()
-if ((Read-Host '  Is the face plain black, for the lights to go on? (y/n)') -eq 'y') {
+if ($kind -eq '3') {
     $led = @{
         colors = @(
             (Ask-Color 'Face lights       ' '#4fd0ff'),
@@ -196,6 +200,7 @@ try {
     $w = New-Object IO.StreamWriter($zip.CreateEntry('pack.json').Open(), (New-Object Text.UTF8Encoding($false)))
     $info = @{ name = $name; ball = @($c1, $c2, $c3) }
     if ($pins) { $info.pins = $pins }
+    if ($kind -eq '2') { $info.face = 'blank' }
     if ($led) {
         $info.face = 'led'
         $info.face_colors = $led.colors
