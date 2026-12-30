@@ -14,3 +14,6 @@ Run from the editor, the packs and models folders are in the game's user folder
 (Project > Open User Data Folder).
 
 To add your own character, see pack_maker/README.md.
+
+skee.gd        the skee-ball rig and its rules        cage.gd   the net over the lane
+ball_physics.gd  every number about the ball        portrait.gd  locker-room light and materials

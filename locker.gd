@@ -82,10 +82,7 @@ func build(parent: Node3D) -> void:
 		sh.position = at(s[0], s[1], 0.01)
 		room.add_child(sh)
 	ball = MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = 42.0 * PX
-	sp.height = sp.radius * 2.0
-	ball.mesh = sp
+	ball.mesh = g.ball_mesh(42.0 * PX)
 	ball.rotation = Vector3(0.35, 0.5, 0.15)
 	ball.position = at(593, 665, 0.7)
 	room.add_child(ball)
@@ -153,7 +150,7 @@ func dress() -> void:
 	# what is equipped and unlocked right now
 	if ball == null:
 		return
-	ball.material_override = g._ball_look(g.shop.colors("ball"))
+	ball.material_override = g._ball_look(g.shop.colors("ball"), g.shop.finish())
 	for k in trophies:
 		trophies[k].visible = g.shop.has("machine", k)
 

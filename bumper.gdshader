@@ -4,8 +4,9 @@ render_mode specular_disabled;
 uniform vec3 base : source_color = vec3(0.95, 0.2, 0.55);
 uniform vec3 glow : source_color = vec3(1.0, 0.45, 0.75);
 uniform float h = 0.22;
+uniform float bent = 0.0;     // 1 = a curved bumper: across and along come from the UVs
 varying vec3 lp;
-void vertex() { lp = VERTEX; }
+void vertex() { lp = bent > 0.5 ? vec3(UV.x, VERTEX.y, UV.y) : VERTEX; }
 void fragment() {
 	float seg = 0.92;
 	float z = lp.z / seg;

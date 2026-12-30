@@ -116,9 +116,7 @@ func mesh(k: String) -> ArrayMesh:
 		var s := SphereMesh.new()
 		s.radius = b[1]
 		s.height = b[1] * 2
-		s.radial_segments = 32
-		s.rings = 16
-		mi.mesh = s
+		mi.mesh = s if b[2] == red else g.ball_mesh(b[1])
 		mi.position = b[0]
 		mi.material_override = b[2]
 		deck.add_child(mi)
