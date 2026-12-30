@@ -12,3 +12,5 @@ posters/ tex/ ui/ snd/ fonts/   art, sound and fonts
 
 Run from the editor, the packs and models folders are in the game's user folder
 (Project > Open User Data Folder).
+
+To add your own character, see pack_maker/README.md.
