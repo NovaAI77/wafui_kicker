@@ -48,3 +48,7 @@ mesh_lod/lod_change/threshold_pixels=0.0
 reflections/roughness_layers=8
 reflections/reflection_atlas/reflection_size=512
 environment/defaults/default_clear_color=Color(0.01, 0.008, 0.02, 1)
+
+[editor]
+
+import/use_multiple_threads=false

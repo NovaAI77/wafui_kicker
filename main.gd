@@ -26,7 +26,8 @@ var CHAR_INFO := {
 	"rei": {"realistic": false, "ball": [Color(0.04, 0.22, 0.7), Color(0.01, 0.015, 0.08), Color(0.55, 0.85, 1.0)], "locker": Color(0.16, 0.42, 0.78)},
 	"alley": {"realistic": false, "ball": [Color(0.72, 0.03, 0.05), Color(0.14, 0.005, 0.01), Color(1.0, 0.85, 0.6)], "locker": Color(0.85, 0.2, 0.2)},
 }
-const CHAR_HEIGHT := 1.68
+const SIZE := 0.9                 # how big the players on the lanes are; 1.0 = the first builds. Steps and close cameras follow it
+const CHAR_HEIGHT := 1.68 * SIZE
 const ANIMS := {"roll": "res://characters/kick_big.scn", "tap": "res://characters/kick.fbx", "rally": "res://characters/rallying.fbx",
 	"idle": "res://characters/moves.glb#Idle_7", "idle_hand": "res://characters/moves.glb#Idle_15", "idle_stretch": "res://characters/moves.glb#Idle_03", "walk": "res://characters/moves.glb#Walking", "run": "res://characters/moves.glb#Running",
 	"miss": "res://characters/miss.fbx", "victory": "res://characters/victory.fbx",
@@ -49,9 +50,9 @@ const HARD := 0.7              # above this she sprints, the camera cuts to the 
 # her two kicks: where the run-up joins the clip (right foot planted, left leg swinging through) and when the boot meets the ball
 const KICKS := {"roll": [1.06, 1.478], "tap": [0.35, 0.72]}
 const RUN_MATCH := 0.555      # the same moment in the running clip
-const RUN_STRIDE := 3.0       # metres covered by one loop of the running clip
+const RUN_STRIDE := 3.0 * SIZE       # metres covered by one loop of the running clip
 const WALK_MATCH := 0.913     # the same two numbers for the walking clip
-const WALK_STRIDE := 1.61
+const WALK_STRIDE := 1.61 * SIZE
 const BALL_Z := 0.05          # the ball waits just behind the kick line
 # limbs whose rest direction differs between her A-pose rig and the animation's T-pose rig
 const DIR_FIX := {"LeftShoulder": "LeftArm", "LeftArm": "LeftForeArm", "LeftForeArm": "LeftHand",
@@ -2722,7 +2723,7 @@ func _idle_step(delta: float) -> void:
 	if (mv > 0.0 and bowler_x >= 0.549) or (mv < 0.0 and bowler_x <= -0.549):
 		mv = 0.0
 	yaw = lerp_angle(yaw, -mv * deg_to_rad(68.0), 1.0 - exp(-delta * 9.0))
-	pose_t += delta * (0.72 if cur_anim == "walk" else 1.0)
+	pose_t += delta * (0.72 / SIZE if cur_anim == "walk" else 1.0)
 	if mv != 0.0:
 		if cur_anim != "walk":
 			_switch_anim("walk", 0.0, true, 0.22)
@@ -5707,8 +5708,8 @@ func _process(delta: float) -> void:
 	elif state == State.CELEBRATE:
 		# come round in front of her for the celebration
 		var orb := 0.5 - (pose_t - (party_from if cur_anim in party else 0.0)) * 0.13
-		target_pos = Vector3(cp.x + sin(orb) * 2.7, 1.2, cp.z - cos(orb) * 2.7)
-		look = Vector3(cp.x, 0.95, cp.z)
+		target_pos = Vector3(cp.x + sin(orb) * 2.5, 1.2 * SIZE, cp.z - cos(orb) * 2.5)
+		look = Vector3(cp.x, 0.95 * SIZE, cp.z)
 		speed = 2.5
 	else:
 		# behind her for lining up the shot: over the shoulder, looking down the lane

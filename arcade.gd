@@ -6,7 +6,7 @@ const KINDS := ["keepy", "penalty", "pins"]
 const NAMES := {"keepy": "Keepy Uppy", "penalty": "Penalty Rush", "pins": "Pin Panic"}
 const COLS := {"keepy": Color(1.0, 0.24, 0.55), "penalty": Color(0.1, 0.72, 1.0), "pins": Color(1.0, 0.6, 0.12)}
 const LEAN := 0.1974           # how far the screens tip back
-const STAND := 0.82            # how far from the middle of the machine she stands
+const STAND := 0.76            # how far from the middle of the machine she stands
 const PACE := 1.45
 
 var g                          # main.gd
